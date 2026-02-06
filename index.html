@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Exam Quiz</title>
+<style>
+body { font-family: Arial, sans-serif; background:#f6f7fb; margin:0; }
+.container { max-width: 900px; margin: 40px auto; background:#fff; padding: 24px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+h1, h2 { margin-top:0; }
+.hidden { display:none; }
+.btn { padding:12px 18px; border:none; border-radius:6px; cursor:pointer; background:#4f46e5; color:#fff; font-size:16px; }
+.btn:disabled { opacity:.6; cursor:not-allowed; }
+.question { margin-bottom:20px; padding:16px; border:1px solid #e5e7eb; border-radius:8px; }
+.question h3 { margin:0 0 10px; }
+.options label { display:block; padding:8px; margin-bottom:6px; border:1px solid #e5e7eb; border-radius:6px; cursor:pointer; }
+.review.correct { background:#dcfce7; padding:10px; margin-bottom:10px; border-radius:6px; }
+.review.incorrect { background:#fee2e2; padding:10px; margin-bottom:10px; border-radius:6px; }
+.alert { padding:12px; background:#fee2e2; border:1px solid #fecaca; border-radius:6px; margin-bottom:16px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- WELCOME PAGE -->
+<section id="welcome">
+<h1>Examen Instructies</h1>
+<li><strong>+2 punten</strong> bij een correcte antwoord</li>
+<li><strong>-1 punt</strong> bij een foute anwtoord</li>
+<li>Minimum <strong>80%</strong> van de examen moet ingevuld zijn om die te beindigen</li>
+<li>!!! HET TAB VERLATEN ZAL DE EXAMEN BEINDIGEN !!!</li>
+</ul>
+<button id="startBtn" class="btn">Begin Examen</button>
+<div id="alreadyTaken" class="alert hidden">You have already taken this exam.</div>
+</section>
+
+<!-- QUIZ PAGE -->
+<section id="quiz" class="hidden">
+<h2>Answer all questions</h2>
+<form id="quizForm"></form>
+<button id="submitBtn" class="btn">Submit Exam</button>
+<p id="failMsg" class="hidden" style="color:#dc2626; margin-top:12px; font-weight:bold;"></p>
+<p id="progressMsg" style="margin-top:6px; color:#374151;"></p>
+</section>
+
+
+<!-- RESULTS PAGE -->
+<section id="results" class="hidden">
+<h2>Results</h2>
+<p id="scoreText"></p>
+<h3>Answer Review</h3>
+<div id="review"></div>
+</section>
+
+
+</div>
+
+
+<script>
+
+    // ---------------- CONFIG ----------------
+const PASS_PERCENT = 80;
+const STORAGE_KEY = "exam_attempted";
+const TIME_LIMIT = 1000 * 60 * 2 * 24; // 24 hours
+
+const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+if (stored && Date.now() - stored.time < TIME_LIMIT) {
+  document.getElementById("startBtn").disabled = true;
+  document.getElementById("alreadyTaken").classList.remove("hidden");
+}
+
+
+// ---------------- QUESTIONS ----------------
+ const questions = [
+  {
+    text: "Test question?",
+    choices: ["A", "B", "C"],
+    correct: 0
+  },
+
+{
+    text: "What does HTML stand for?",
+    choices : [
+      "Hyper Text Markup Language",
+      "High Transfer Machine Language",
+      "Hyperlink and Text Markup Logic"
+    ],
+    correct: 0
+  },
+{
+  text: "hoeveel is 2+2",
+  choices : ["3", "8", "4"],
+  correct : 2 // index of the correct answer (0, 1, or 2)
+}
+]; 
+
+
+// ---------------- STATE ----------------
+let terminated = false;
+
+
+// ---------------- ELEMENTS ----------------
+const welcome = document.getElementById('welcome');
+const quiz = document.getElementById('quiz');
+const results = document.getElementById('results');
+const startBtn = document.getElementById('startBtn');
+const alreadyTaken = document.getElementById('alreadyTaken');
+const quizForm = document.getElementById('quizForm');
+const submitBtn = document.getElementById('submitBtn');
+const scoreText = document.getElementById('scoreText');
+const reviewEl = document.getElementById('review');
+
+// ---------------- ONE ATTEMPT ONLY ----------------
+if (sessionStorage.getItem(STORAGE_KEY)) {
+startBtn.disabled = true;
+alreadyTaken.classList.remove('hidden');
+}
+
+
+// ---------------- TAB SWITCH DETECTION ----------------
+function terminateExam() {
+if (terminated) return;
+terminated = true;
+alert('Je hebt de tab verlaten. De examen is beindigd');
+sessionStorage.setItem(STORAGE_KEY, 'true');
+location.reload();
+}
+
+
+document.addEventListener('visibilitychange', () => {
+if (!quiz.classList.contains('hidden') && document.hidden) terminateExam();
+});
+window.addEventListener('blur', () => {
+if (!quiz.classList.contains('hidden')) terminateExam();
+});
+
+// ---------------- START EXAM ----------------
+function markAttempt() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    time: Date.now()
+  }));
+}
+startBtn.onclick = () => {
+  markAttempt(); // ← add this line
+  welcome.classList.add('hidden');
+  quiz.classList.remove('hidden');
+  renderQuestions();
+};
+
+// ---------------- RENDER ALL QUESTIONS ----------------
+function renderQuestions() {
+quizForm.innerHTML = '';
+
+
+questions.forEach((q, i) => {
+const div = document.createElement('div');
+div.className = 'question';
+div.innerHTML = `<h3>Q${i + 1}. ${q.text}</h3>`;
+
+
+q.choices.forEach((choice, idx) => {
+const label = document.createElement('label');
+label.innerHTML = `<input type="radio" name="q${i}" value="${idx}"> ${choice}`;
+div.appendChild(label);
+});
+
+
+quizForm.appendChild(div);
+});
+}
+
+// ---------------- SUBMIT EXAM ----------------
+submitBtn.onclick = () => {
+let score = 0;
+let answered = 0;
+
+
+questions.forEach((q, i) => {
+const selected = document.querySelector(`input[name="q${i}"]:checked`);
+if (selected) {
+answered++;
+const value = parseInt(selected.value);
+if (value === q.correct) score += 2;
+else score -= 1;
+}
+});
+
+
+const minAnswered = Math.ceil(questions.length * 0.8);
+const failMsg = document.getElementById('failMsg');
+
+
+if (answered < minAnswered) {
+failMsg.textContent = `You must answer at least ${minAnswered} out of ${questions.length} questions (80%) before submitting.`;
+failMsg.classList.remove('hidden');
+return;
+}
+
+
+failMsg.classList.add('hidden');
+
+
+sessionStorage.setItem(STORAGE_KEY, 'true');
+quiz.classList.add('hidden');
+results.classList.remove('hidden');
+
+
+const maxScore = questions.length * 2;
+const percent = Math.round((score / maxScore) * 100);
+
+
+scoreText.textContent = `Score: ${score} / ${maxScore} (${percent}%)`;
+
+
+reviewEl.innerHTML = '';
+questions.forEach((q, i) => {
+const selected = document.querySelector(`input[name="q${i}"]:checked`);
+const userAnswer = selected ? parseInt(selected.value) : null;
+const correct = userAnswer === q.correct;
+
+
+const div = document.createElement('div');
+div.className = 'review ' + (correct ? 'correct' : 'incorrect');
+div.innerHTML = `<strong>Q${i + 1}:</strong> ${q.text}<br>
+Your answer: ${userAnswer !== null ? q.choices[userAnswer] : 'Not answered'}<br>
+Correct answer: ${q.choices[q.correct]}`;
+reviewEl.appendChild(div);
+});
+};
+</script>
+</body>
+</html>
+
+
